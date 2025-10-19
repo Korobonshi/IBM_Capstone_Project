@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charsets = "UTF-8">
+    <meta name = "viewport" content="width=device-width, initial-scale=1.0">
+    <title> DevScribe AI </title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+</head>
+<body>
+    <main class = "container">
+        <h1 style ="text-align: center;"> DevScribe AI - Generator Pesan Commit</h1>
+        <p style="text-align: center;">Generator Pesan Commit</p>
+
+        <div class="grid">
+            <section>
+                <h3>Kode Sebelum Diubah:</h3>
+                <textarea id = "beforeCode" placeholder="Paste kode lama di sini..."></textarea> 
+            </section>
+            <section>
+                <h3> Kode Sesudah Diubah:</h3>
+                <textarea id = "afterCode" placeholder="Paste kode baru di sini..."> </textarea>
+            </section>
+        <button onclick="generateCommitMessage()">1. Buat Pesan Commit! </button>
+        <button onclick="generateCodeReview()" class = "secondary">2. Review Code</button>
+        <button onclick="generateCodeStory()" class = "contrast">3. Buat Cerita Kode</button> 
+        </div>
+
+        <br/><br/>
+
+        <h3>Hasil dari AI: </h3>
+        <article id = "result-container" style = "display: none;">
+            <pre id="result">Hasil akan muncul disini ... </pre>
+        </article>
+        
+    </main>
+
+    <script>
+        async function generateCommitMessage() {
+            const beforeCode = document.getElementById('beforeCode').value;
+            const afterCode = document.getElementById('afterCode').value;
+
+            const resultContainer = document.getElementById('result-container');
+            const resultDiv = document.getElementById('result');
+            const button = document.querySelector('button');
+
+            resultContainer.style.display = 'block';
+            resultContainer.setAttribute('aria-busy', 'true');
+            resultDiv.innerText = "Menganalisis Kode..."
+
+            const response = await fetch('http://localhost:5000/generate-commit',{
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({before_code: beforeCode, after_code: afterCode})
+            });
+
+            const data = await response.json();
+
+            resultContainer.setAttribute('aria-busy', 'false');
+            button.setAttribute('aria-busy', 'false');
+            
+            resultDiv.innerText = data.commit_message;
+        }
+
+    async function generateCodeReview() {
+        const afterCode = document.getElementById('afterCode').value;
+        if(!afterCode){
+            alert("Silahkan masukkan kode sesudah diubah untuk direview");
+            return;
+        }
+
+        await executeAITask('http://localhost:5000/review-code', { code: afterCode })
+    }
+
+    async function generateCodeStory() {
+        const beforeCode = document.getElementById('beforeCode').value
+        const afterCode = document.getElementById('afterCode').value
+
+        if(!beforeCode || !afterCode){
+            alert("silahkan masukkan kode sebelum dan sesudah untuk membuat cerita")
+            return;
+        }
+       await executeAITask('http://localhost:5000/generate-story', { before_code: beforeCode, after_code: afterCode })
+    }
+
+    async function executeAITask(endpoint, bodyData) {
+        const resultContainer = document.getElementById('result-container');
+        const resultDiv = document.getElementById('result');
+        const buttons = document.querySelectorAll('button')
+
+        resultContainer.style.display = 'block'
+        resultContainer.setAttribute('aria-busy', 'true');
+        buttons.forEach(b => b.setAttribute('aria-busy', 'true'));
+        resultDiv.innerText = "AI sedang menganalisis...";
+
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(bodyData)
+            });
+
+            if (!response.ok){
+                throw new Error('HTTP error! status: ${response.status}');
+            }
+
+            const data = await response.json();
+            resultDiv.innerText = data.result;
+        } catch (error) {
+            resultDiv.innerText = 'Terjadi kesalahan: ${error.message}';
+        }finally {
+            resultContainer.setAttribute('aria-busy', 'false');
+            buttons.forEach(b => b.setAttribute('aria-busy', false));
+        }
+    }
+    </script>
+</body>
+</html>
